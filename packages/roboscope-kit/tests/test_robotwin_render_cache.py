@@ -24,6 +24,7 @@ def session(monkeypatch):
     launcher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(launcher)
     monkeypatch.delenv("ROBOTWIN_RENDER_CACHE_EPISODES", raising=False)
+    monkeypatch.delenv("ROBOTWIN_RENDER_SERVICE", raising=False)
     events = []
     scenes = []
 
@@ -161,3 +162,10 @@ def test_upstream_cache_clear_is_preserved(session):
     run([1], source="scene = _roboscope_restore_expert_state(); "
         "__import__('sapien').render.clear_cache()")
     assert events == [("setup", 0), ("clear", 1), ("freed", 0), ("clear", 1)]
+
+
+def test_central_rendering_keeps_per_item_clearing(session, monkeypatch):
+    _, run, events, _ = session
+    monkeypatch.setenv("ROBOTWIN_RENDER_SERVICE", "unix:///render.sock")
+    run([1, 1, 1], limit=5)
+    assert [value for event, value in events if event == "clear"] == [1, 2, 3]

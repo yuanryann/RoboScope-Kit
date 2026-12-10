@@ -1395,9 +1395,10 @@ def run_eval_session(script: Path) -> None:
     # Match the upstream task configs' five-episode cache cadence across the
     # Kit's single-episode work items. Setting this to 1 restores per-item clears
     # for A/B measurements. Upstream close_env cache clears remain untouched.
-    cache_limit = int(os.environ.get("ROBOTWIN_RENDER_CACHE_EPISODES", "5"))
-    if cache_limit < 1:
-        raise ValueError("ROBOTWIN_RENDER_CACHE_EPISODES must be a positive integer")
+    cache_limit = (
+        1 if os.environ.get("ROBOTWIN_RENDER_SERVICE")
+        else _positive_environment_int("ROBOTWIN_RENDER_CACHE_EPISODES", 5)
+    )
     cached_episodes = 0
     source = instrument_eval_source(script)
     try:
