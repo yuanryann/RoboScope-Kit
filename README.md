@@ -70,6 +70,8 @@ Policy request/action traces are complete in every reported exact comparison.
 `summarize-ab.py`, the external collector, per-arm `command.json`, manifests,
 launcher snapshots and raw logs describe the exact commands. Absolute paths
 refer to the original remote host; adjust them before rerunning elsewhere.
-The initial small/cache experiments use `candidate-v1-launcher.py`; later runs
-snapshot their launcher into each arm. The simulator itself was changed only
+`baseline-profile` and `cache5-profile` use unchanged main with external
+release-cache filtering (`SETUP_CACHE_INTERVAL=1` and `5`). `small-candidate`
+and `all50-candidate-k8` use `candidate-v1-launcher.py`; later runs snapshot
+their launcher into each arm. The simulator itself was changed only
 through the canonical builder, never patched by hand.
