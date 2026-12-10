@@ -324,6 +324,10 @@ A manifest can set `autotune_replica_memory_backoff: true` (RoboTwin does): when
 fit in GPU memory, the step tries the largest smaller `K` that fits, in steps of the GPU count and down to the
 current `K`, instead of stopping. A probe at such a `K` that runs out of memory steps down to the next one.
 Renderer memory per Worker can leave room for another replica on each GPU but not for that many more Workers.
+RoboTwin native sessions retain render resources across at most five scheduled episodes;
+`ROBOTWIN_RENDER_CACHE_EPISODES=1` restores per-item clears when VRAM is tight.
+Rebuild existing runtimes to install this change; see the
+[RoboTwin setup and cache notes](https://github.com/MINT-SJTU/RoboScope-Kit/blob/main/benchmarks/robotwin/SETUP_DEMO.md).
 
 ### Reusing what an evaluation learned
 

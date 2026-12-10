@@ -11,6 +11,9 @@ Both suites contain the manifest's ordered 50 tasks, each with exactly 100 exper
 | v3 `demo_randomized` generation | `3c5b56f12474b4e0fce07eea31a4fa1b5a2c2c0b109af0cf3e0ca84b35750492` |
 | `roboscope_robotwin_seed_scan.py` | `65ede3c93dbffc04355c1070159683af3fb22ebb43ce7dfc980e387d0e570737` |
 
+No render resource cache selects evaluation inputs. Native session cache reuse and its
+state/image/action parity checks are described in [Setup and render-cache reuse](SETUP_DEMO.md).
+
 ## `demo_clean`
 
 The 50 `demo_clean` `.pkl` files are byte-for-byte identical to the v2 archive (recovered from the preserved 2026-09-07 native-input snapshot, bundle SHA256 `97cab15f340598ae2254c75e694f66743fcccb91558c10ec8a847a9d45fb1197`, candidate start `1000000`, 0 / 5,000 overlap with official training demonstrations). Only the v3 generation digest changes because the protocol identity and scanner SHA256 are included in generation metadata. `demo_clean` scores remain directly comparable across v2 and v3, though shards from different protocol identities cannot be merged.

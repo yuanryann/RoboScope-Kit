@@ -97,7 +97,9 @@ fetch it with `python starvla_base_assets.py <run-snapshot>`.
 - `load` declares the benchmark and suite of the session, the features named in `config.yaml`, one
   action-chunk size equal to `inference.execute_horizon` (defaulting to `framework.action_model.action_horizon`),
   and an observation stride equal to that horizon. On RoboTwin the stride lets the runtime render only at
-  chunk boundaries.
+  chunk boundaries. RoboTwin native workers also reuse render resources across up to five
+  scheduled episodes while freeing each scene; see the [setup and cache notes](../../benchmarks/robotwin/SETUP_DEMO.md)
+  for the VRAM tradeoff and per-item clearing option.
 - `act` / `act_batch` resizes each camera image to the 224x224 model input the same way the pinned StarVLA
   client of that benchmark does: OpenCV `INTER_AREA` for RoboTwin, RoboDojo, RoboCasa GR-1 Tabletop,
   RoboCasa365, LIBERO-Plus, MetaWorld, and SimplerEnv; PIL bilinear for LIBERO and LIBERO-Pro; StarVLA's resize-and-pad

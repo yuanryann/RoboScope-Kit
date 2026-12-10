@@ -1,6 +1,6 @@
 # RoboScope Kit Profiling
 
-Updated: 2026-11-30
+Updated: 2026-12-10
 
 This document explains how to use `--profile` to see where an evaluation's time goes, and records what
 profiling has found so far. After every profiling run, add its findings to the benchmark's own documentation and link them from
@@ -108,6 +108,12 @@ these timers do not establish verified Nsight hardware coverage.
 
 Each benchmark keeps its profiling findings in its own documentation, newest first, with the date, machine,
 configuration, and Kit version:
+
+- [RoboTwin](https://github.com/MINT-SJTU/RoboScope-Kit/blob/main/benchmarks/robotwin/SETUP_DEMO.md):
+  CPU stage timers and cProfile on RTX 4090 48 GiB (2026-12-10, StarVLA
+  `Qwen3-VL-OFT-RoboTwin2-All`, `steps_140000`, Kit `0.13.0.dev0`) distinguish
+  subsecond scene setup from expensive first rendering after per-item cache clears.
+  This is wall-time profiling, not verified Nsight hardware coverage.
 
 - [LIBERO-Pro](https://github.com/MINT-SJTU/RoboScope-Kit/blob/main/benchmarks/libero_pro/README.md#profiling):
   Nsight Systems (`cuda-sw,nvtx,opengl`) on one dedicated RTX 4090 (2026-11-16 to 2026-11-18, StarVLA
