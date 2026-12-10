@@ -1335,26 +1335,29 @@ def install_cluttered_table_reset_patch():
     Base_Task.get_cluttered_table = get_cluttered_table_fresh_defaults
 
 
-def _release_task_scene(namespace: dict) -> None:
-    """Free the finished task's SAPIEN scene before the next task builds its own.
+def _clear_render_cache() -> None:
+    sapien_module = sys.modules.get("sapien")
+    render = getattr(sapien_module, "render", None)
+    clear_cache = getattr(render, "clear_cache", None)
+    if callable(clear_cache):
+        clear_cache()
 
-    ``Base_Task.close_env`` leaves the last scene attached to the task object, so the
-    scene lives as long as the task object. ``install_acyclic_check_arm_function``
-    removes the one reference cycle RoboTwin's tasks create; dropping the evaluator's
-    globals and collecting here frees the task object, and clearing SAPIEN's render
-    cache afterwards releases unreferenced randomized meshes/textures from VRAM so
-    long-lived workers stay at a bounded single-scene footprint.
+
+def _release_task_scene(namespace: dict, *, clear_cache: bool = True) -> None:
+    """Free the scene every item; optionally retain unreferenced render resources.
+
+    ``Base_Task.close_env`` leaves the last scene attached to the task object.
+    Drop the evaluator's globals and collect the acyclic task object before
+    deciding whether to discard cached meshes/textures. A session can reuse those
+    resources for a bounded number of episodes without retaining the scene itself.
     """
 
     import gc
 
     namespace.clear()
     gc.collect()
-    sapien_module = sys.modules.get("sapien")
-    render = getattr(sapien_module, "render", None)
-    clear_cache = getattr(render, "clear_cache", None)
-    if callable(clear_cache):
-        clear_cache()
+    if clear_cache:
+        _clear_render_cache()
 
 
 def run_single_task(script: Path, remaining: list[str]) -> None:
@@ -1389,39 +1392,66 @@ def run_eval_session(script: Path) -> None:
 
     import traceback
 
+    # Match the upstream task configs' five-episode cache cadence across the
+    # Kit's single-episode work items. Setting this to 1 restores per-item clears
+    # for A/B measurements. Upstream close_env cache clears remain untouched.
+    cache_limit = int(os.environ.get("ROBOTWIN_RENDER_CACHE_EPISODES", "5"))
+    if cache_limit < 1:
+        raise ValueError("ROBOTWIN_RENDER_CACHE_EPISODES must be a positive integer")
+    cached_episodes = 0
     source = instrument_eval_source(script)
-    for line in sys.stdin:
-        line = line.strip()
-        if not line:
-            continue
-        spec = json.loads(line)
-        os.environ.update(spec.get("env", {}))
-        namespace = {
-            "__file__": str(script),
-            "__name__": "__main__",
-            "__package__": None,
-            # Injected seed-cache code calls this inside the exec'd evaluator.
-            "_roboscope_restore_expert_state": _roboscope_restore_expert_state,
-            "emit_cached_setup_failure": emit_cached_setup_failure,
-        }
-        sys.argv = [str(script)] + [str(arg) for arg in spec.get("args", [])]
-        try:
+    try:
+        for line in sys.stdin:
+            line = line.strip()
+            if not line:
+                continue
+            spec = json.loads(line)
+            env = spec.get("env", {})
+            # Read this spec, not os.environ: a previous item may have left a
+            # different episode count there. Missing counts clear conservatively.
+            episodes = int(env.get("ROBOTWIN_TEST_NUM", cache_limit))
+            if episodes < 1:
+                raise ValueError("ROBOTWIN_TEST_NUM must be a positive integer")
+            if cached_episodes and cached_episodes + episodes > cache_limit:
+                _clear_render_cache()
+                cached_episodes = 0
+            os.environ.update(env)
+            cached_episodes += episodes
+            namespace = {
+                "__file__": str(script),
+                "__name__": "__main__",
+                "__package__": None,
+                "_roboscope_restore_expert_state": _roboscope_restore_expert_state,
+                "emit_cached_setup_failure": emit_cached_setup_failure,
+            }
+            sys.argv = [str(script)] + [str(arg) for arg in spec.get("args", [])]
+            complete = False
             try:
-                exec(compile(source, str(script), "exec"), namespace)
-            finally:
-                _close_active_models()
-                _release_task_scene(namespace)
-        except BaseException:
-            traceback.print_exc()
+                try:
+                    exec(compile(source, str(script), "exec"), namespace)
+                    complete = True
+                finally:
+                    try:
+                        _close_active_models()
+                    finally:
+                        clear_cache = not complete or cached_episodes >= cache_limit
+                        _release_task_scene(namespace, clear_cache=clear_cache)
+                        if clear_cache:
+                            cached_episodes = 0
+            except BaseException:
+                traceback.print_exc()
+                sys.stdout.flush()
+                sys.stderr.flush()
+                print("ROBOSCOPE_ROBOTWIN_TASK_DONE " + json.dumps({"ok": False}), flush=True)
+                return
+            # Flush buffered output before DONE, keeping each item's log window intact.
             sys.stdout.flush()
             sys.stderr.flush()
-            print("ROBOSCOPE_ROBOTWIN_TASK_DONE " + json.dumps({"ok": False}), flush=True)
-            return
-        # Flush the evaluator's buffered output before the DONE marker so the
-        # worker attributes every line to this task's log window.
-        sys.stdout.flush()
-        sys.stderr.flush()
-        print("ROBOSCOPE_ROBOTWIN_TASK_DONE " + json.dumps({"ok": True}), flush=True)
+            print("ROBOSCOPE_ROBOTWIN_TASK_DONE " + json.dumps({"ok": True}), flush=True)
+    finally:
+        # A short run, malformed spec or stdin EOF must not leave a partial cache.
+        if cached_episodes:
+            _clear_render_cache()
 
 
 def main():

@@ -23,6 +23,10 @@ Platform-only release notes from earlier versions are omitted; other changes rel
 - LIBERO-family videos moved from `<output-dir>/video/task-<TT>-episode-<EE>-<outcome>.mp4` to the flat `<output-dir>/videos/` with the names above; a manifest's `save_videos: true` means `--videos all`.
 - The XPolicyLab example's `compare_native.py` describes every option in `--help`.
 
+### Performance
+
+- RoboTwin native evaluation sessions free each finished scene while retaining render resources for at most five scheduled episodes across work items. The session clears the cache before an item would exceed that budget, at the budget boundary, on failure, and at session exit; upstream episode cache clears remain in place. `ROBOTWIN_RENDER_CACHE_EPISODES=1` restores per-item clearing for comparisons or tight VRAM budgets. Rebuild an existing runtime to install the launcher change.
+
 ### Fixed
 
 - The Policy socket keeps 0-d NumPy arrays 0-d in both JSON and MessagePack frames, including the RoboTwin launcher's own encoder; they used to arrive with shape `(1,)`.
